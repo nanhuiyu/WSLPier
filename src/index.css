@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+/* === WSL Pier 主题变量 === */
+@theme {
+  --color-background: #0f0f14;
+  --color-foreground: #e8e8ed;
+  --color-card: #1a1a24;
+  --color-card-foreground: #e8e8ed;
+  --color-popover: #1a1a24;
+  --color-popover-foreground: #e8e8ed;
+  --color-primary: #6366f1;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #262636;
+  --color-secondary-foreground: #c8c8d8;
+  --color-muted: #1e1e2a;
+  --color-muted-foreground: #8888a0;
+  --color-accent: #262636;
+  --color-accent-foreground: #e8e8ed;
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #2a2a3a;
+  --color-input: #2a2a3a;
+  --color-ring: #6366f1;
+
+  /* WSL 状态颜色 */
+  --color-status-running: #22c55e;
+  --color-status-stopped: #6b7280;
+  --color-status-error: #ef4444;
+  --color-status-installing: #f59e0b;
+
+  /* 圆角 */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --docker-warning-bg: #2a1c10;
+  --docker-warning-border: #c7771a;
+  --docker-warning-text: #ffe8c7;
+  --docker-warning-strong: #ffd08a;
+  --docker-warning-icon: #f59e0b;
+  --docker-pill-bg: #2f2415;
+  --docker-pill-border: #c7771a;
+  --docker-pill-text: #ffd08a;
+}
+
+/* === 亮色主题 === */
+:root[data-theme="light"] {
+  --color-background: #fafafa;
+  --color-foreground: #171717;
+  --color-card: #ffffff;
+  --color-card-foreground: #171717;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #171717;
+  --color-primary: #4f46e5;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #f3f4f6;
+  --color-secondary-foreground: #374151;
+  --color-muted: #f3f4f6;
+  --color-muted-foreground: #6b7280;
+  --color-accent: #f3f4f6;
+  --color-accent-foreground: #171717;
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #e5e7eb;
+  --color-input: #e5e7eb;
+  --color-ring: #4f46e5;
+
+  --docker-warning-bg: #fff7ed;
+  --docker-warning-border: #ea580c;
+  --docker-warning-text: #7c2d12;
+  --docker-warning-strong: #9a3412;
+  --docker-warning-icon: #c2410c;
+  --docker-pill-bg: #ffedd5;
+  --docker-pill-border: #fb923c;
+  --docker-pill-text: #7c2d12;
+}
+
+/* === 语义提示卡片 === */
+.docker-managed-pill {
+  background: var(--docker-pill-bg);
+  border: 1px solid color-mix(in srgb, var(--docker-pill-border) 55%, transparent);
+  color: var(--docker-pill-text);
+}
+
+.docker-managed-warning {
+  background: var(--docker-warning-bg);
+  border: 1px solid var(--docker-warning-border);
+  color: var(--docker-warning-text);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+.docker-managed-warning strong {
+  color: var(--docker-warning-strong);
+}
+
+.docker-managed-warning-icon {
+  color: var(--docker-warning-icon);
+}
+
+/* === 全局基础样式 === */
+* {
+  border-color: var(--color-border);
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* === Tauri 窗口拖拽区域 === */
+[data-tauri-drag-region] {
+  -webkit-app-region: drag;
+}
+
+/* === 滚动条美化 === */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted-foreground);
+}
+
+/* === 动画 === */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+/* 缓慢旋转动画，用于刷新按钮（2.5秒一圈） */
+.animate-spin-slow {
+  animation: spin 2.5s linear infinite;
+}
+
+/* 呼吸边框动画，用于过渡态卡片（启动中/关闭中） */
+@keyframes pulse-border {
+  0%, 100% { border-color: rgba(251, 191, 36, 0.3); }
+  50% { border-color: rgba(251, 191, 36, 0.1); }
+}
+
+.animate-pulse-border {
+  animation: pulse-border 1.5s ease-in-out infinite;
+}
+
+/* 安装进度条动画 */
+@keyframes install-progress {
+  0% { width: 0%; }
+  10% { width: 15%; }
+  30% { width: 35%; }
+  50% { width: 55%; }
+  70% { width: 70%; }
+  90% { width: 80%; }
+  100% { width: 85%; }
+}
+
+.animate-install-progress {
+  animation: install-progress 120s ease-out forwards;
+}

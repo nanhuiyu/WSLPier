@@ -1,0 +1,77 @@
+[package]
+name = "wsl-pier"
+version = "0.1.0"
+edition = "2021"
+description = "WSL Pier - 现代化 WSL 可视化管理工具"
+authors = ["Featherwit"]
+license = "MIT"
+
+[lib]
+name = "wsl_pier_lib"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Tauri 核心
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-single-instance = "2"
+
+# 异步运行时
+tokio = { version = "1", features = ["full"] }
+
+# 序列化
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# 日志
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# 错误处理
+anyhow = "1"
+thiserror = "2"
+
+# Windows API（仅 Windows）
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Win32_System_Threading",
+    "Win32_System_Console",
+    "Win32_System_SystemInformation",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+] }
+
+# 哈希校验
+sha2 = "0.10"
+
+# 取消令牌
+tokio-util = "0.7"
+
+# 注册表访问
+winreg = "0.55"
+
+# 字符编码（处理 Windows 系统命令的 GBK 输出）
+encoding_rs = "0.8"
+
+# 数据库
+rusqlite = { version = "0.35", features = ["bundled"] }
+
+# 正则
+regex = "1"
+
+# 时间
+chrono = { version = "0.4", features = ["serde"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
