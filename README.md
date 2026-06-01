@@ -44,7 +44,7 @@ WSL Pier 旨在解决 Windows 上 WSL 管理体验分散、黑窗频发、迁移
 
 - 单实例运行：重复启动时只激活已有窗口
 
-  ![image-20260601235554534](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235554534.png)
+  ![image-20260601235554534](./docs/image-20260601235554534.png)
 
 ### 搜索与安装体验
 
@@ -62,9 +62,9 @@ WSL Pier 旨在解决 Windows 上 WSL 管理体验分散、黑窗频发、迁移
 
 - 安装失败 / 超时会给出明确提示
 
-  ![image-20260601235635544](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235635544.png)
+  ![image-20260601235635544](./docs/image-20260601235635544.png)
 
-  ![image-20260601235650225](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235650225.png)
+  ![image-20260601235650225](./docs/image-20260601235650225.png)
 
 ### 导入 / 导出 / 克隆
 
@@ -76,13 +76,13 @@ WSL Pier 旨在解决 Windows 上 WSL 管理体验分散、黑窗频发、迁移
 
 - 带进度反馈和错误提示
 
-  ![image-20260601235748958](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235748958.png)
+  ![image-20260601235748958](./docs/image-20260601235748958.png)
 
-  ![image-20260601235729987](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235729987.png)
+  ![image-20260601235729987](./docs/image-20260601235729987.png)
 
-  ![image-20260601235803610](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235803610.png)
+  ![image-20260601235803610](./docs/image-20260601235803610.png)
 
-  ![image-20260601235814817](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235814817.png)
+  ![image-20260601235814817](./docs/image-20260601235814817.png)
 
 ### 安全迁移
 
@@ -103,7 +103,7 @@ WSL Pier 旨在解决 Windows 上 WSL 管理体验分散、黑窗频发、迁移
 
 - 将 Windows 代理同步到 WSL
 
-  ![image-20260601235837975](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235837975.png)
+  ![image-20260601235837975](./docs/image-20260601235837975.png)
 
 ### 健康检查
 
@@ -117,7 +117,7 @@ WSL Pier 旨在解决 Windows 上 WSL 管理体验分散、黑窗频发、迁移
 
 - 首次运行自动跳转健康检查页
 
-  ![image-20260601235850862](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235850862.png)
+  ![image-20260601235850862](./docs/image-20260601235850862.png)
 
 ### 系统集成
 
@@ -131,9 +131,9 @@ WSL Pier 旨在解决 Windows 上 WSL 管理体验分散、黑窗频发、迁移
 
 - 打开终端 / VS Code Remote / 文件资源管理器
 
-  ![image-20260601235925429](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235925429.png)
+  ![image-20260601235925429](./docs/image-20260601235925429.png)
 
-  ![image-20260601235944347](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260601235944347.png)
+  ![image-20260601235944347](./docs/image-20260601235944347.png)
 
 ### 多语言支持
 
@@ -145,7 +145,7 @@ WSL Pier 旨在解决 Windows 上 WSL 管理体验分散、黑窗频发、迁移
 
 设置页可切换语言，偏好会持久化保存。
 
-![image-20260602000001595](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260602000001595.png)
+![image-20260602000001595](./docs/image-20260602000001595.png)
 
 ### 刷新策略
 
@@ -155,7 +155,7 @@ WSL Pier 旨在解决 Windows 上 WSL 管理体验分散、黑窗频发、迁移
 
 - 自动刷新策略为：**后台每分钟静默刷新一次**
 
-  ![image-20260602000036818](D:\VibeCodingProject\vibeWSL\WSLPier\docs\image-20260602000036818.png)
+  ![image-20260602000036818](./docs/image-20260602000036818.png)
 
 ---
 
