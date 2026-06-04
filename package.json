@@ -1,7 +1,7 @@
 {
   "name": "wsl-pier",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "lint": "eslint .",
-    "build:release": "npx tauri build && node scripts/copy-release.js"
+    "build:release": "npm run tauri build && node scripts/copy-release.js"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.11.0",

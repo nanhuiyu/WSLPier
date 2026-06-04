@@ -1,5 +1,6 @@
 use anyhow::{Context, Result};
 use std::process::{Output, Stdio};
+use tokio::io::AsyncWriteExt;
 use std::time::Duration;
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
@@ -41,6 +42,47 @@ impl HiddenProcess {
             stdout_len = output.stdout.len(),
             stderr_len = output.stderr.len(),
             "进程执行完成"
+        );
+
+        Ok(output)
+    }
+
+    /// 执行命令并向 stdin 写入内容，捕获 stdout + stderr。
+    pub async fn exec_with_stdin(program: &str, args: &[&str], stdin: &[u8]) -> Result<Output> {
+        debug!(program, ?args, stdin_len = stdin.len(), "执行无窗口进程（带 stdin）");
+
+        let mut cmd = Command::new(program);
+        cmd.args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+
+        #[cfg(target_os = "windows")]
+        {
+            cmd.creation_flags(0x0800_0000);
+        }
+
+        let mut child = cmd
+            .spawn()
+            .with_context(|| format!("启动命令失败: {} {:?}", program, args))?;
+
+        if let Some(mut child_stdin) = child.stdin.take() {
+            child_stdin
+                .write_all(stdin)
+                .await
+                .context("写入 stdin 失败")?;
+        }
+
+        let output = child
+            .wait_with_output()
+            .await
+            .with_context(|| format!("等待命令完成失败: {} {:?}", program, args))?;
+
+        trace!(
+            status = output.status.code(),
+            stdout_len = output.stdout.len(),
+            stderr_len = output.stderr.len(),
+            "进程执行完成（带 stdin）"
         );
 
         Ok(output)

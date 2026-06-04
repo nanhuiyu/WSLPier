@@ -1,13 +1,15 @@
 //! 发行版内 /etc/wsl.conf 管理
 //!
-//! 通过 \\wsl.localhost\<distro>\etc\wsl.conf 路径直接读写，
-//! 无需在 Linux 内使用 sudo。
+//! 使用 `wsl.exe -d <distro> -u root` 在发行版内以 root 身份读写，
+//! 避免依赖 `\\wsl.localhost` 的权限和可用性差异。
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::fs;
-use std::path::PathBuf;
 use tracing::info;
+
+use crate::process::HiddenProcess;
+
+const WSL_EXE: &str = "wsl.exe";
 
 /// 发行版 /etc/wsl.conf 中与用户相关的配置
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,27 +24,34 @@ impl Default for DistroWslConf {
     }
 }
 
-/// 获取发行版的 /etc/wsl.conf 的 Windows 侧路径
-fn distro_wsl_conf_path(distro_name: &str) -> PathBuf {
-    PathBuf::from(format!(
-        r"\\wsl.localhost\{}\etc\wsl.conf",
-        distro_name
-    ))
-}
+/// 读取发行版的 /etc/wsl.conf，解析 systemd 状态。
+///
+/// 注意：这会启动目标发行版以读取配置，但不弹出黑窗口。
+pub async fn read_distro_wsl_conf(distro_name: &str) -> Result<DistroWslConf> {
+    info!(distro_name, "读取发行版 /etc/wsl.conf");
 
-/// 读取发行版的 /etc/wsl.conf，解析 systemd 状态
-pub fn read_distro_wsl_conf(distro_name: &str) -> Result<DistroWslConf> {
-    let path = distro_wsl_conf_path(distro_name);
-    info!("读取发行版 wsl.conf: {:?}", path);
+    let output = HiddenProcess::exec(
+        WSL_EXE,
+        &[
+            "-d",
+            distro_name,
+            "-u",
+            "root",
+            "--",
+            "sh",
+            "-lc",
+            "cat /etc/wsl.conf 2>/dev/null || true",
+        ],
+    )
+    .await
+    .with_context(|| format!("读取发行版 {} 的 /etc/wsl.conf 失败", distro_name))?;
 
-    if !path.exists() {
-        info!("发行版 {} 的 /etc/wsl.conf 不存在，使用默认配置", distro_name);
-        return Ok(DistroWslConf::default());
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        anyhow::bail!("读取发行版 {} 的 /etc/wsl.conf 失败: {}", distro_name, stderr.trim());
     }
 
-    let content = fs::read_to_string(&path)
-        .with_context(|| format!("读取 {:?} 失败", path))?;
-
+    let content = String::from_utf8_lossy(&output.stdout).to_string();
     let systemd = parse_wsl_conf_systemd(&content);
     Ok(DistroWslConf { systemd })
 }
@@ -83,30 +92,64 @@ fn parse_kv(line: &str) -> Option<(String, String)> {
     Some((key, value))
 }
 
-/// 设置发行版的 systemd 状态
+/// 设置发行版的 systemd 状态。
 ///
-/// 通过 Windows 文件系统路径直接写入 /etc/wsl.conf，
-/// 然后调用方需要执行 `wsl --shutdown` 使配置生效。
-pub fn set_distro_systemd(distro_name: &str, enabled: bool) -> Result<()> {
-    let path = distro_wsl_conf_path(distro_name);
-    info!(
-        "设置发行版 {} systemd={}，路径: {:?}",
-        distro_name, enabled, path
-    );
+/// 以 root 用户写入 /etc/wsl.conf。调用方仍需提示用户重启 WSL 才能生效。
+pub async fn set_distro_systemd(distro_name: &str, enabled: bool) -> Result<()> {
+    info!(distro_name, enabled, "设置发行版 systemd");
 
-    let original = if path.exists() {
-        fs::read_to_string(&path)
-            .with_context(|| format!("读取 {:?} 失败", path))?
-    } else {
-        String::new()
-    };
+    let current = read_distro_wsl_conf_raw(distro_name).await?;
+    let new_content = update_systemd_in_conf(&current, enabled);
 
-    let new_content = update_systemd_in_conf(&original, enabled);
-    fs::write(&path, &new_content)
-        .with_context(|| format!("写入 {:?} 失败。请确认 WSL 发行版正在运行且路径可访问。", path))?;
+    let output = HiddenProcess::exec_with_stdin(
+        WSL_EXE,
+        &[
+            "-d",
+            distro_name,
+            "-u",
+            "root",
+            "--",
+            "sh",
+            "-lc",
+            "cat > /etc/wsl.conf",
+        ],
+        new_content.as_bytes(),
+    )
+    .await
+    .with_context(|| format!("写入发行版 {} 的 /etc/wsl.conf 失败", distro_name))?;
 
-    info!("发行版 {} systemd 已设置为 {}", distro_name, enabled);
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        anyhow::bail!("写入发行版 {} 的 /etc/wsl.conf 失败: {}", distro_name, stderr.trim());
+    }
+
+    info!(distro_name, enabled, "发行版 systemd 已更新");
     Ok(())
+}
+
+async fn read_distro_wsl_conf_raw(distro_name: &str) -> Result<String> {
+    let output = HiddenProcess::exec(
+        WSL_EXE,
+        &[
+            "-d",
+            distro_name,
+            "-u",
+            "root",
+            "--",
+            "sh",
+            "-lc",
+            "cat /etc/wsl.conf 2>/dev/null || true",
+        ],
+    )
+    .await
+    .with_context(|| format!("读取发行版 {} 的 /etc/wsl.conf 失败", distro_name))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        anyhow::bail!("读取发行版 {} 的 /etc/wsl.conf 失败: {}", distro_name, stderr.trim());
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
 /// 更新 /etc/wsl.conf 中的 systemd 设置

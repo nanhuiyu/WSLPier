@@ -1,4 +1,4 @@
-import { useSettingsStore, type ThemeMode } from "@/stores/settings";
+import { useSettingsStore } from "@/stores/settings";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,7 +18,6 @@ import {
   getDistros,
   getDistroSystemd,
   setDistroSystemd,
-  type WslDistro,
 } from "@/lib/tauri";
 
 interface SettingsProps {
@@ -158,7 +157,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                   <img src="/app-icon.png" alt="WSL Pier" className="w-8 h-8 rounded-lg" />
                   <div>
                     <h3 className="text-sm font-semibold text-foreground">WSL Pier</h3>
-                    <p className="text-[11px] text-muted-foreground">v0.1.0</p>
+                    <p className="text-[11px] text-muted-foreground">v0.2.0</p>
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -194,6 +193,7 @@ interface DistroSystemdState {
   name: string;
   systemd: boolean;
   loading: boolean;
+  isDockerManaged: boolean;
   error: string | null;
 }
 
@@ -201,33 +201,58 @@ function WslSystemdPanel() {
   const { t } = useTranslation();
   const [distros, setDistros] = useState<DistroSystemdState[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [rebootHint, setRebootHint] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       setInitialLoading(true);
+      setLoadError(null);
       try {
         const list = await getDistros();
-        if (cancelled) return;
-        const states: DistroSystemdState[] = [];
-        for (const d of list) {
-          try {
-            const conf = await getDistroSystemd(d.name);
-            states.push({ name: d.name, systemd: conf.systemd, loading: false, error: null });
-          } catch {
-            states.push({ name: d.name, systemd: false, loading: false, error: null });
-          }
-        }
+        const states = await Promise.all(
+          list.map(async (d): Promise<DistroSystemdState> => {
+            if (d.is_docker_managed) {
+              return {
+                name: d.name,
+                systemd: false,
+                loading: false,
+                isDockerManaged: true,
+                error: null,
+              };
+            }
+            try {
+              const conf = await getDistroSystemd(d.name);
+              return {
+                name: d.name,
+                systemd: conf.systemd,
+                loading: false,
+                isDockerManaged: false,
+                error: null,
+              };
+            } catch (err) {
+              return {
+                name: d.name,
+                systemd: false,
+                loading: false,
+                isDockerManaged: false,
+                error: String(err),
+              };
+            }
+          })
+        );
         if (!cancelled) setDistros(states);
-      } catch {
-        // 加载失败不阻塞
+      } catch (err) {
+        if (!cancelled) setLoadError(String(err));
       } finally {
         if (!cancelled) setInitialLoading(false);
       }
     }
     load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleToggle = async (name: string, enabled: boolean) => {
@@ -259,6 +284,14 @@ function WslSystemdPanel() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-[11px] text-destructive leading-relaxed">
+        {loadError}
+      </div>
+    );
+  }
+
   if (distros.length === 0) {
     return (
       <p className="text-[11px] text-muted-foreground py-1">
@@ -286,46 +319,55 @@ function WslSystemdPanel() {
       )}
 
       {distros.map((d) => (
-        <div
-          key={d.name}
-          className="flex items-center justify-between py-1.5 px-1"
-        >
-          <div className="flex items-center gap-2.5">
-            <div className={cn(
-              "w-2 h-2 rounded-full",
-              d.systemd ? "bg-green-500" : "bg-muted-foreground/30"
-            )} />
-            <span className="text-xs font-medium text-foreground">{d.name}</span>
-            {d.systemd && (
-              <span className="text-[10px] text-green-600 dark:text-green-400 flex items-center gap-0.5">
-                <Check className="w-3 h-3" />
-                {t("settings.systemdActive")}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {d.error && (
-              <span className="text-[10px] text-destructive max-w-[120px] truncate" title={d.error}>
-                {d.error}
-              </span>
-            )}
-            {d.loading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
-            ) : (
-              <button
-                onClick={() => handleToggle(d.name, !d.systemd)}
+        <div key={d.name} className="space-y-1 py-1.5 px-1">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
                 className={cn(
-                  "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors",
-                  d.systemd
-                    ? "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                    : "bg-primary text-primary-foreground hover:bg-primary/90"
+                  "w-2 h-2 rounded-full shrink-0",
+                  d.systemd ? "bg-green-500" : "bg-muted-foreground/30"
                 )}
-              >
-                {d.systemd ? t("settings.systemdDisable") : t("settings.systemdEnable")}
-              </button>
-            )}
+              />
+              <span className="text-xs font-medium text-foreground truncate">{d.name}</span>
+              {d.isDockerManaged && (
+                <span className="text-[10px] text-muted-foreground shrink-0">
+                  {t("settings.systemdDockerManaged")}
+                </span>
+              )}
+              {d.systemd && !d.isDockerManaged && (
+                <span className="text-[10px] text-green-600 dark:text-green-400 flex items-center gap-0.5 shrink-0">
+                  <Check className="w-3 h-3" />
+                  {t("settings.systemdActive")}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {d.loading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
+              ) : (
+                <button
+                  disabled={d.isDockerManaged}
+                  onClick={() => handleToggle(d.name, !d.systemd)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors",
+                    d.isDockerManaged
+                      ? "bg-secondary/50 text-muted-foreground cursor-not-allowed"
+                      : d.systemd
+                      ? "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                      : "bg-primary text-primary-foreground hover:bg-primary/90"
+                  )}
+                >
+                  {d.systemd ? t("settings.systemdDisable") : t("settings.systemdEnable")}
+                </button>
+              )}
+            </div>
           </div>
+          {d.error && !d.isDockerManaged && (
+            <div className="pl-4 text-[10px] text-destructive leading-relaxed break-words">
+              {d.error}
+            </div>
+          )}
         </div>
       ))}
     </div>

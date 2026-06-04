@@ -212,7 +212,7 @@ WSLPier/
 │   │   ├── network/                # 网络管理
 │   │   ├── process/                # 无窗口进程管理
 │   │   ├── wsl/                    # WSL 命令封装与解析
-│   │   ├── wslconfig.rs            # .wslconfig 读写引擎
+│   │   ├── wsl_conf.rs             # 发行版 /etc/wsl.conf 读写引擎
 │   │   ├── lib.rs                  # Tauri 入口与插件注册
 │   │   └── tray.rs                 # 托盘逻辑
 │   ├── Cargo.toml

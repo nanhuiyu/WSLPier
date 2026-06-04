@@ -1,6 +1,6 @@
 [package]
 name = "wsl-pier"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "WSL Pier - 现代化 WSL 可视化管理工具"
 authors = ["Featherwit"]

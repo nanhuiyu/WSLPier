@@ -206,7 +206,8 @@
     "systemdActive": "已启用",
     "systemdEnable": "启用",
     "systemdDisable": "禁用",
-    "systemdRestartHint": "{{name}} 的 systemd 配置已更新。需要重启 WSL 才能生效：关闭所有终端后重新打开发行版即可。"
+    "systemdRestartHint": "{{name}} 的 systemd 配置已更新。需要重启 WSL 才能生效：关闭所有终端后重新打开发行版即可。",
+    "systemdDockerManaged": "Docker 管理"
   },
   "migration": {
     "title": "迁移 {{name}}",

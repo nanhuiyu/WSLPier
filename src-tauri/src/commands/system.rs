@@ -1,6 +1,5 @@
 use crate::wsl::{SystemInfo, WslCommand};
 use crate::wsl_conf::{DistroWslConf, read_distro_wsl_conf, set_distro_systemd as set_systemd_impl};
-use crate::wslconfig::{WslConfig, read_wslconfig, write_vm_idle_timeout};
 use serde::Serialize;
 use tauri::command;
 use tracing::info;
@@ -76,27 +75,11 @@ pub fn send_notification(_title: String, _body: String) -> Result<(), String> {
     Ok(())
 }
 
-/// 读取 .wslconfig 中的 WSL 全局配置
-#[command]
-pub async fn get_wsl_config() -> Result<WslConfig, String> {
-    info!("IPC: get_wsl_config");
-    read_wslconfig().map_err(|e| e.to_string())
-}
-
-/// 设置 .wslconfig 中的 vmIdleTimeout
-/// timeout_ms 传 null/None 表示删除该配置项（恢复 WSL 默认行为）
-/// timeout_ms 传 0 表示禁用闲置自动关闭
-#[command]
-pub async fn set_vm_idle_timeout(timeout_ms: Option<u64>) -> Result<(), String> {
-    info!("IPC: set_vm_idle_timeout({:?})", timeout_ms);
-    write_vm_idle_timeout(timeout_ms).map_err(|e| e.to_string())
-}
-
 /// 获取指定发行版的 systemd 状态
 #[command]
 pub async fn get_distro_systemd(distro_name: String) -> Result<DistroWslConf, String> {
     info!("IPC: get_distro_systemd({})", distro_name);
-    read_distro_wsl_conf(&distro_name).map_err(|e| e.to_string())
+    read_distro_wsl_conf(&distro_name).await.map_err(|e| e.to_string())
 }
 
 /// 设置指定发行版的 systemd 启用状态
@@ -105,7 +88,7 @@ pub async fn get_distro_systemd(distro_name: String) -> Result<DistroWslConf, St
 #[command]
 pub async fn set_distro_systemd(distro_name: String, enabled: bool) -> Result<(), String> {
     info!("IPC: set_distro_systemd({}, {})", distro_name, enabled);
-    set_systemd_impl(&distro_name, enabled).map_err(|e| e.to_string())
+    set_systemd_impl(&distro_name, enabled).await.map_err(|e| e.to_string())
 }
 
 /// 健康检查单项结果

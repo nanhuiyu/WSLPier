@@ -206,7 +206,8 @@
     "systemdActive": "Enabled",
     "systemdEnable": "Enable",
     "systemdDisable": "Disable",
-    "systemdRestartHint": "{{name}} systemd config updated. Restart WSL to apply: close all terminals, then reopen the distro."
+    "systemdRestartHint": "{{name}} systemd config updated. Restart WSL to apply: close all terminals, then reopen the distro.",
+    "systemdDockerManaged": "Docker managed"
   },
   "migration": {
     "title": "Migrate {{name}}",

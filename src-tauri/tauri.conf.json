@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/nicholasq/tauri-v2-schema/main/tauri.schema.json",
   "productName": "WSL Pier",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.wsl-pier.app",
   "build": {
     "frontendDist": "../dist",
