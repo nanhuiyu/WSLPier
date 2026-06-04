@@ -1,4 +1,5 @@
 use crate::wsl::{SystemInfo, WslCommand};
+use crate::wsl_conf::{DistroWslConf, read_distro_wsl_conf, set_distro_systemd as set_systemd_impl};
 use crate::wslconfig::{WslConfig, read_wslconfig, write_vm_idle_timeout};
 use serde::Serialize;
 use tauri::command;
@@ -89,6 +90,22 @@ pub async fn get_wsl_config() -> Result<WslConfig, String> {
 pub async fn set_vm_idle_timeout(timeout_ms: Option<u64>) -> Result<(), String> {
     info!("IPC: set_vm_idle_timeout({:?})", timeout_ms);
     write_vm_idle_timeout(timeout_ms).map_err(|e| e.to_string())
+}
+
+/// 获取指定发行版的 systemd 状态
+#[command]
+pub async fn get_distro_systemd(distro_name: String) -> Result<DistroWslConf, String> {
+    info!("IPC: get_distro_systemd({})", distro_name);
+    read_distro_wsl_conf(&distro_name).map_err(|e| e.to_string())
+}
+
+/// 设置指定发行版的 systemd 启用状态
+/// 启用 systemd 后，发行版内的常驻服务会保持实例运行，
+/// 关闭终端后不会被 15 秒自动回收。
+#[command]
+pub async fn set_distro_systemd(distro_name: String, enabled: bool) -> Result<(), String> {
+    info!("IPC: set_distro_systemd({}, {})", distro_name, enabled);
+    set_systemd_impl(&distro_name, enabled).map_err(|e| e.to_string())
 }
 
 /// 健康检查单项结果

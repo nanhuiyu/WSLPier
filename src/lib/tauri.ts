@@ -568,6 +568,29 @@ export async function setVmIdleTimeout(timeoutMs: number | null): Promise<void> 
   return invoke<void>("set_vm_idle_timeout", { timeoutMs });
 }
 
+// ============================================
+// 发行版 systemd 管理
+// ============================================
+
+/** 发行版 /etc/wsl.conf 配置 */
+export interface DistroWslConf {
+  systemd: boolean;
+}
+
+/** 获取指定发行版的 systemd 状态 */
+export async function getDistroSystemd(distroName: string): Promise<DistroWslConf> {
+  return invoke<DistroWslConf>("get_distro_systemd", { distroName });
+}
+
+/**
+ * 设置指定发行版的 systemd 启用状态
+ * 启用 systemd 后，发行版内的常驻服务会保持实例运行，
+ * 关闭终端后不会被 15 秒自动回收。
+ */
+export async function setDistroSystemd(distroName: string, enabled: boolean): Promise<void> {
+  return invoke<void>("set_distro_systemd", { distroName, enabled });
+}
+
 /** 获取 Windows 系统代理设置 */
 export async function getSystemProxy(): Promise<ProxyConfig> {
   return invoke<ProxyConfig>("get_system_proxy");
