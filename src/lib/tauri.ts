@@ -544,6 +544,30 @@ export async function checkPortInUse(port: number): Promise<boolean> {
   return invoke<boolean>("check_port_in_use", { port });
 }
 
+// ============================================
+// WSL 全局配置（.wslconfig）
+// ============================================
+
+/** WSL 全局配置 */
+export interface WslConfig {
+  /** VM 闲置超时（毫秒），null 表示使用 WSL 默认值 */
+  vm_idle_timeout: number | null;
+}
+
+/** 读取 .wslconfig 中的 WSL 全局配置 */
+export async function getWslConfig(): Promise<WslConfig> {
+  return invoke<WslConfig>("get_wsl_config");
+}
+
+/**
+ * 设置 .wslconfig 中的 vmIdleTimeout
+ * - 传 null 表示删除该配置项（恢复 WSL 默认的 60 秒超时）
+ * - 传 0 表示禁用闲置自动关闭
+ */
+export async function setVmIdleTimeout(timeoutMs: number | null): Promise<void> {
+  return invoke<void>("set_vm_idle_timeout", { timeoutMs });
+}
+
 /** 获取 Windows 系统代理设置 */
 export async function getSystemProxy(): Promise<ProxyConfig> {
   return invoke<ProxyConfig>("get_system_proxy");

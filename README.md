@@ -147,6 +147,13 @@ WSL Pier 旨在解决 Windows 上 WSL 管理体验分散、黑窗频发、迁移
 
 ![image-20260602000001595](./docs/image-20260602000001595.png)
 
+### WSL 全局配置
+
+- 通过设置页管理 `.wslconfig` 中的 VM 闲置超时
+- 预设选项：默认(60秒)、1/3/5/10/30分钟、1/12小时、1天、7天、永不休眠
+- 支持自定义时长（输入框 + 单位选择器：分钟/小时/天）
+- 适合需要长时间保持 WSL 后台服务运行的场景
+
 ### 刷新策略
 
 - 手动刷新时仅刷新按钮显示动画
@@ -198,6 +205,7 @@ WSLPier/
 │   │   ├── network/                # 网络管理
 │   │   ├── process/                # 无窗口进程管理
 │   │   ├── wsl/                    # WSL 命令封装与解析
+│   │   ├── wslconfig.rs            # .wslconfig 读写引擎
 │   │   ├── lib.rs                  # Tauri 入口与插件注册
 │   │   └── tray.rs                 # 托盘逻辑
 │   ├── Cargo.toml
@@ -249,15 +257,14 @@ cargo check
 ### 构建安装包
 
 ```bash
+# 标准构建（产物在 src-tauri/target/release/bundle/nsis/）
 npm run tauri build
+
+# 构建并自动归集到 dist-release/ 目录
+npm run build:release
 ```
 
-构建产物通常位于：
-
-```text
-src-tauri/target/release/
-src-tauri/target/release/bundle/nsis/
-```
+`build:release` 会将安装包和免安装 exe 自动复制到项目根下的 `dist-release/` 目录。
 
 ---
 

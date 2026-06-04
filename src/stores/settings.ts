@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { isAutostartEnabled, enableAutostart, disableAutostart } from "@/lib/tauri";
+import { isAutostartEnabled, enableAutostart, disableAutostart, getWslConfig, setVmIdleTimeout } from "@/lib/tauri";
 import i18n from "@/i18n";
 
 // ============================================
@@ -16,6 +16,9 @@ interface SettingsState {
   minimizeToTray: boolean;
   autoStartWsl: boolean;
   autoStartApp: boolean; // 开机自启动
+  // WSL 全局配置
+  vmIdleTimeout: number | null; // null = 默认 (60s), 0 = 禁用
+  vmIdleTimeoutLoading: boolean;
 
   // --- Actions ---
   setTheme: (theme: ThemeMode) => void;
@@ -26,6 +29,8 @@ interface SettingsState {
   setAutoStartWsl: (value: boolean) => void;
   setAutoStartApp: (value: boolean) => void;
   initAutoStart: () => Promise<void>;
+  loadWslConfig: () => Promise<void>;
+  setVmIdleTimeoutOption: (timeoutMs: number | null) => Promise<void>;
 }
 
 // 从 localStorage 恢复
@@ -54,6 +59,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   minimizeToTray: saved.minimizeToTray ?? true,
   autoStartWsl: saved.autoStartWsl ?? false,
   autoStartApp: false, // 默认关闭，从系统实际状态初始化
+  vmIdleTimeout: null,
+  vmIdleTimeoutLoading: false,
 
   setTheme: (theme) => {
     // 同步到 DOM
@@ -116,6 +123,26 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({ autoStartApp: enabled });
     } catch {
       // 自启动检查失败不阻塞
+    }
+  },
+
+  loadWslConfig: async () => {
+    try {
+      const config = await getWslConfig();
+      set({ vmIdleTimeout: config.vm_idle_timeout });
+    } catch {
+      // 读取失败不阻塞
+    }
+  },
+
+  setVmIdleTimeoutOption: async (timeoutMs: number | null) => {
+    set({ vmIdleTimeoutLoading: true });
+    try {
+      await setVmIdleTimeout(timeoutMs);
+      set({ vmIdleTimeout: timeoutMs, vmIdleTimeoutLoading: false });
+    } catch (err) {
+      console.error("设置 vmIdleTimeout 失败:", err);
+      set({ vmIdleTimeoutLoading: false });
     }
   },
 }));

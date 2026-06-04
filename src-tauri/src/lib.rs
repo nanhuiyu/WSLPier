@@ -5,6 +5,7 @@ pub mod process;
 pub mod tray;
 pub mod utils;
 pub mod wsl;
+pub mod wslconfig;
 
 use tauri::Manager;
 use tracing_subscriber::{fmt, EnvFilter};
@@ -92,6 +93,8 @@ pub fn run() {
             commands::get_all_ports,
             commands::get_online_distros,
             commands::install_distro,
+            commands::get_wsl_config,
+            commands::set_vm_idle_timeout,
         ])
         .run(tauri::generate_context!())
         .expect("WSL Pier 运行失败");

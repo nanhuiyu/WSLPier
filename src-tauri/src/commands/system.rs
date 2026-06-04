@@ -1,4 +1,5 @@
 use crate::wsl::{SystemInfo, WslCommand};
+use crate::wslconfig::{WslConfig, read_wslconfig, write_vm_idle_timeout};
 use serde::Serialize;
 use tauri::command;
 use tracing::info;
@@ -72,6 +73,22 @@ fn get_memory_info() -> (f64, f64) {
 pub fn send_notification(_title: String, _body: String) -> Result<(), String> {
     // 通知通过前端 JS API 直接发送，此命令保留作为备用
     Ok(())
+}
+
+/// 读取 .wslconfig 中的 WSL 全局配置
+#[command]
+pub async fn get_wsl_config() -> Result<WslConfig, String> {
+    info!("IPC: get_wsl_config");
+    read_wslconfig().map_err(|e| e.to_string())
+}
+
+/// 设置 .wslconfig 中的 vmIdleTimeout
+/// timeout_ms 传 null/None 表示删除该配置项（恢复 WSL 默认行为）
+/// timeout_ms 传 0 表示禁用闲置自动关闭
+#[command]
+pub async fn set_vm_idle_timeout(timeout_ms: Option<u64>) -> Result<(), String> {
+    info!("IPC: set_vm_idle_timeout({:?})", timeout_ms);
+    write_vm_idle_timeout(timeout_ms).map_err(|e| e.to_string())
 }
 
 /// 健康检查单项结果
