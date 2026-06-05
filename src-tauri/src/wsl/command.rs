@@ -107,25 +107,20 @@ impl WslCommand {
     // 控制操作
     // ================================================================
 
-    /// 启动指定发行版并保持活跃。
+    /// 启动指定发行版。
     ///
-    /// 使用 `wsl -d <name> --exec dbus-launch true` 启动发行版。
-    /// dbus-launch 会在 PID 2（Shell 1）下创建一个轻量级 D-Bus 守护进程，
-    /// WSL 将其视为活跃进程，发行版不会被自动回收。
+    /// 执行: `wsl -d <name> -e echo ready`
+    /// 用轻量命令触发发行版启动，不注入任何 keep-alive 进程。
     ///
-    /// 这是 WSL 团队推荐的后台常驻方案（WSL #10138），比 sleep infinity 更优雅：
-    /// - dbus-daemon 是真正的轻量级服务，不是死循环
-    /// - 不依赖 systemd，在任何发行版上都能工作
-    /// - 用户通过应用的"停止"/"强制终止"关闭时，守护进程随发行版一起终止
+    /// 发行版启动后的行为完全由其 systemd 配置决定：
+    /// - systemd 启用：systemd 常驻服务会保持实例运行
+    /// - systemd 禁用：实例在无活跃进程后按 WSL 默认行为终止
     pub async fn start(name: &str) -> Result<()> {
         info!(name, "启动发行版");
 
-        let output = HiddenProcess::exec(
-            WSL_EXE,
-            &["-d", name, "--exec", "dbus-launch", "true"],
-        )
-        .await
-        .with_context(|| format!("启动发行版 {} 失败", name))?;
+        let output = HiddenProcess::exec(WSL_EXE, &["-d", name, "-e", "echo", "ready"])
+            .await
+            .with_context(|| format!("启动发行版 {} 失败", name))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
