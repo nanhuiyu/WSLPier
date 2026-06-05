@@ -407,7 +407,7 @@ function WslSystemdPanel() {
                   onClick={() => handleToggle(d.name, !d.systemd)}
                   className={cn(
                     "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors",
-                    d.isDockerManaged || !d.isRunning
+                    d.isDockerManaged
                       ? "bg-secondary/50 text-muted-foreground cursor-not-allowed"
                       : d.systemd
                       ? "bg-secondary text-secondary-foreground hover:bg-secondary/80"
