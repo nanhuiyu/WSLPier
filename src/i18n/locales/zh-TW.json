@@ -207,7 +207,9 @@
     "systemdEnable": "啟用",
     "systemdDisable": "停用",
     "systemdRestartHint": "{{name}} 的 systemd 設定已更新。需要重啟 WSL 才能生效：關閉所有終端後重新開啟發行版即可。",
-    "systemdDockerManaged": "Docker 管理"
+    "systemdDockerManaged": "Docker 管理",
+    "systemdNeedStart": "啟動後可設定",
+    "systemdRestartNow": "立即重啟 WSL"
   },
   "migration": {
     "title": "遷移 {{name}}",

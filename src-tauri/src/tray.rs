@@ -38,7 +38,9 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                         } else {
                             if let Some(window) = handle.get_webview_window("main") {
                                 let _ = window.emit("wsl://status-change", serde_json::json!({
-                                    "type": "shutdown_all"
+                                    "distro_name": "",
+                                    "old_status": "running",
+                                    "new_status": "stopped"
                                 }));
                             }
                         }

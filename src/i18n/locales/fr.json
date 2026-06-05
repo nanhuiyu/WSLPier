@@ -207,7 +207,9 @@
     "systemdEnable": "Activer",
     "systemdDisable": "Désactiver",
     "systemdRestartHint": "Config systemd de {{name}} mise à jour. Redémarrez WSL pour appliquer : fermez tous les terminals, puis relancez la distribution.",
-    "systemdDockerManaged": "Géré par Docker"
+    "systemdDockerManaged": "Géré par Docker",
+    "systemdNeedStart": "Démarrer pour configurer",
+    "systemdRestartNow": "Redémarrer WSL"
   },
   "migration": {
     "title": "Migration de {{name}}",

@@ -190,6 +190,30 @@ pub async fn get_health_check() -> Result<HealthCheckResult, String> {
                             status: if vhdx_ok { "ok".to_string() } else { "error".to_string() },
                             message: msg,
                         });
+
+                        // systemd 状态（仅查询运行中的发行版，避免启动已停止的）
+                        if distro.status == crate::wsl::DistroStatus::Running {
+                            match crate::wsl_conf::read_distro_wsl_conf(&distro.name).await {
+                                Ok(conf) => {
+                                    items.push(HealthItem {
+                                        name: format!("发行版 {} systemd", distro.name),
+                                        status: if conf.systemd { "ok".to_string() } else { "warning".to_string() },
+                                        message: if conf.systemd {
+                                            "systemd 已启用，实例可在终端关闭后保持运行".to_string()
+                                        } else {
+                                            "systemd 未启用。建议在设置中启用以保持 WSL 后台常驻".to_string()
+                                        },
+                                    });
+                                }
+                                Err(_) => {
+                                    items.push(HealthItem {
+                                        name: format!("发行版 {} systemd", distro.name),
+                                        status: "warning".to_string(),
+                                        message: "无法读取 systemd 配置".to_string(),
+                                    });
+                                }
+                            }
+                        }
                     }
                 }
             }

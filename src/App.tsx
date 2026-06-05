@@ -12,7 +12,7 @@ import { Settings } from "@/pages/Settings";
 const appWindow = getCurrentWindow();
 
 function App() {
-  const { theme, setTheme, minimizeToTray } = useSettingsStore();
+  const { theme, setTheme, minimizeToTray, autoStartWsl } = useSettingsStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState<AppPage>("dashboard");
 
@@ -25,6 +25,22 @@ function App() {
       localStorage.setItem(firstRunKey, "1");
       setCurrentPage("health");
     }
+
+    // 自动恢复上次运行的发行版
+    if (autoStartWsl) {
+      const prevRunning = localStorage.getItem("wsl-pier-last-running");
+      if (prevRunning) {
+        try {
+          const names: string[] = JSON.parse(prevRunning);
+          names.forEach((name) => {
+            import("@/lib/tauri").then(({ startDistro }) =>
+              startDistro(name).catch(() => {})
+            );
+          });
+        } catch {}
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 原生关闭（Alt+F4、任务栏右键关闭）仍按设置处理

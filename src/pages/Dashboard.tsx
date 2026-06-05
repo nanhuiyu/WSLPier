@@ -230,6 +230,15 @@ export function Dashboard() {
       }
 
       initialLoadedRef.current = true;
+
+      // 保存当前运行中发行版列表（用于 autoStartWsl 恢复）
+      const runningNames = list.filter((d) => d.status === "running").map((d) => d.name);
+      if (runningNames.length > 0) {
+        localStorage.setItem("wsl-pier-last-running", JSON.stringify(runningNames));
+      } else {
+        localStorage.removeItem("wsl-pier-last-running");
+      }
+
       updatePollingBackoff(distrosChanged || transitionsChanged, isManual);
     } catch (err) {
       const msg = String(err);

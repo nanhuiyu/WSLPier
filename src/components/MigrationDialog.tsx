@@ -118,7 +118,7 @@ export function MigrationDialog({
     });
 
     return unlisten;
-  }, [step]);
+  }, [step, distroName, t]);
 
   // 发起迁移
   const handleStart = async () => {

@@ -18,6 +18,7 @@ import {
   getDistros,
   getDistroSystemd,
   setDistroSystemd,
+  terminateDistro,
 } from "@/lib/tauri";
 
 interface SettingsProps {
@@ -194,6 +195,7 @@ interface DistroSystemdState {
   systemd: boolean;
   loading: boolean;
   isDockerManaged: boolean;
+  isRunning: boolean;
   error: string | null;
 }
 
@@ -203,6 +205,7 @@ function WslSystemdPanel() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rebootHint, setRebootHint] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -219,6 +222,18 @@ function WslSystemdPanel() {
                 systemd: false,
                 loading: false,
                 isDockerManaged: true,
+                isRunning: d.status === "running",
+                error: null,
+              };
+            }
+            // 只查询运行中的发行版，避免启动已停止的发行版
+            if (d.status !== "running") {
+              return {
+                name: d.name,
+                systemd: false,
+                loading: false,
+                isDockerManaged: false,
+                isRunning: false,
                 error: null,
               };
             }
@@ -229,6 +244,7 @@ function WslSystemdPanel() {
                 systemd: conf.systemd,
                 loading: false,
                 isDockerManaged: false,
+                isRunning: true,
                 error: null,
               };
             } catch (err) {
@@ -237,6 +253,7 @@ function WslSystemdPanel() {
                 systemd: false,
                 loading: false,
                 isDockerManaged: false,
+                isRunning: true,
                 error: String(err),
               };
             }
@@ -265,13 +282,35 @@ function WslSystemdPanel() {
         prev.map((d) => (d.name === name ? { ...d, systemd: enabled, loading: false } : d))
       );
       setRebootHint(name);
-      setTimeout(() => setRebootHint(null), 5000);
     } catch (err) {
       setDistros((prev) =>
         prev.map((d) =>
           d.name === name ? { ...d, loading: false, error: String(err) } : d
         )
       );
+    }
+  };
+
+  const handleRestartWsl = async () => {
+    setRestarting(true);
+    try {
+      await terminateDistro(rebootHint!);
+      setRebootHint(null);
+      // 刷新列表
+      const list = await getDistros();
+      const states = list.map((d): DistroSystemdState => ({
+        name: d.name,
+        systemd: false,
+        loading: false,
+        isDockerManaged: d.is_docker_managed,
+        isRunning: d.status === "running",
+        error: null,
+      }));
+      setDistros(states);
+    } catch (err) {
+      console.error("重启 WSL 失败:", err);
+    } finally {
+      setRestarting(false);
     }
   };
 
@@ -310,11 +349,23 @@ function WslSystemdPanel() {
       </div>
 
       {rebootHint && (
-        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20">
-          <AlertCircle className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
-          <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed">
-            {t("settings.systemdRestartHint", { name: rebootHint })}
-          </p>
+        <div className="space-y-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed">
+                {t("settings.systemdRestartHint", { name: rebootHint })}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={handleRestartWsl}
+            disabled={restarting}
+            className="ml-5.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[11px] font-medium bg-amber-500 text-white hover:bg-amber-600 transition-colors disabled:opacity-50"
+          >
+            {restarting && <Loader2 className="w-3 h-3 animate-spin" />}
+            {t("settings.systemdRestartNow")}
+          </button>
         </div>
       )}
 
@@ -325,13 +376,18 @@ function WslSystemdPanel() {
               <div
                 className={cn(
                   "w-2 h-2 rounded-full shrink-0",
-                  d.systemd ? "bg-green-500" : "bg-muted-foreground/30"
+                  d.systemd ? "bg-green-500" : d.isRunning ? "bg-muted-foreground/30" : "bg-muted-foreground/15"
                 )}
               />
               <span className="text-xs font-medium text-foreground truncate">{d.name}</span>
               {d.isDockerManaged && (
                 <span className="text-[10px] text-muted-foreground shrink-0">
                   {t("settings.systemdDockerManaged")}
+                </span>
+              )}
+              {!d.isDockerManaged && !d.isRunning && (
+                <span className="text-[10px] text-muted-foreground shrink-0">
+                  {t("settings.systemdNeedStart")}
                 </span>
               )}
               {d.systemd && !d.isDockerManaged && (
@@ -347,11 +403,11 @@ function WslSystemdPanel() {
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
               ) : (
                 <button
-                  disabled={d.isDockerManaged}
+                  disabled={d.isDockerManaged || !d.isRunning}
                   onClick={() => handleToggle(d.name, !d.systemd)}
                   className={cn(
                     "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors",
-                    d.isDockerManaged
+                    d.isDockerManaged || !d.isRunning
                       ? "bg-secondary/50 text-muted-foreground cursor-not-allowed"
                       : d.systemd
                       ? "bg-secondary text-secondary-foreground hover:bg-secondary/80"

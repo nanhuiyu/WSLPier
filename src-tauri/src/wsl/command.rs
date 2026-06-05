@@ -107,23 +107,60 @@ impl WslCommand {
     // 控制操作
     // ================================================================
 
-    /// 启动指定发行版
+    /// 启动指定发行版并注入 keep-alive 前台进程。
     ///
-    /// 执行: `wsl -d <name> -e echo ready`
-    /// 策略: 用一个轻量命令触发启动，不阻塞等待交互式 shell
+    /// 用轻量命令验证发行版可启动后，在后台 tokio 任务中持有一个
+    /// `wsl -d <name> -e sleep infinity` 前台进程。
+    /// WSL 会将这个前台 sleep 视为活跃进程，从而保持发行版实例不被回收。
+    ///
+    /// 当用户通过应用的"停止"/"强制终止"关闭发行版时，sleep infinity 进程
+    /// 会被 WSL 终止，tokio 任务随之退出。
     pub async fn start(name: &str) -> Result<()> {
         info!(name, "启动发行版");
 
-        let output = HiddenProcess::exec(WSL_EXE, &["-d", name, "-e", "echo", "ready"])
+        // 1. 用轻量命令验证发行版可启动
+        let check = HiddenProcess::exec(WSL_EXE, &["-d", name, "-e", "echo", "ready"])
             .await
             .with_context(|| format!("启动发行版 {} 失败", name))?;
 
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
+        if !check.status.success() {
+            let stderr = String::from_utf8_lossy(&check.stderr);
             anyhow::bail!("启动发行版 {} 失败: {}", name, stderr.trim());
         }
 
-        info!(name, "发行版启动成功");
+        // 2. 在后台持有一个前台 sleep infinity 进程
+        // 这是关键：必须是前台进程（不是 nohup &），
+        // WSL 才会认为发行版有活跃用户进程，不会 15 秒后自动回收。
+        let name_owned = name.to_string();
+        tokio::spawn(async move {
+            // 这个 exec 会一直阻塞（sleep infinity 不会结束），
+            // 直到用户点击停止/终止，WSL 杀掉 sleep 进程后返回。
+            let result = HiddenProcess::exec(
+                WSL_EXE,
+                &["-d", &name_owned, "-e", "sleep", "infinity"],
+            ).await;
+
+            match result {
+                Ok(output) => {
+                    if output.status.success() {
+                        info!(name = %name_owned, "keep-alive 进程正常退出");
+                    } else {
+                        let stderr = String::from_utf8_lossy(&output.stderr);
+                        info!(
+                            name = %name_owned,
+                            exit_code = output.status.code(),
+                            stderr = %stderr.trim(),
+                            "keep-alive 进程异常退出"
+                        );
+                    }
+                }
+                Err(e) => {
+                    info!(name = %name_owned, error = %e, "keep-alive 进程执行失败");
+                }
+            }
+        });
+
+        info!(name, "发行版启动成功（含 keep-alive）");
         Ok(())
     }
 

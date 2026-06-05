@@ -207,7 +207,9 @@
     "systemdEnable": "Включить",
     "systemdDisable": "Отключить",
     "systemdRestartHint": "Настройки systemd для {{name}} обновлены. Перезапустите WSL для применения: закройте все терминалы и снова откройте дистрибутив.",
-    "systemdDockerManaged": "Управляется Docker"
+    "systemdDockerManaged": "Управляется Docker",
+    "systemdNeedStart": "Запустите для настройки",
+    "systemdRestartNow": "Перезапустить WSL"
   },
   "migration": {
     "title": "Миграция {{name}}",
