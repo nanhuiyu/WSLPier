@@ -209,6 +209,7 @@
     "systemdRestartHint": "{{name}} systemd config updated. Restart WSL to apply: close all terminals, then reopen the distro.",
     "systemdDockerManaged": "Docker managed",
     "systemdNeedStart": "Start to configure",
+    "systemdStoppedHint": "Stopped",
     "systemdRestartNow": "Restart WSL now"
   },
   "migration": {

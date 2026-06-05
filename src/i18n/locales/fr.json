@@ -209,6 +209,7 @@
     "systemdRestartHint": "Config systemd de {{name}} mise à jour. Redémarrez WSL pour appliquer : fermez tous les terminals, puis relancez la distribution.",
     "systemdDockerManaged": "Géré par Docker",
     "systemdNeedStart": "Démarrer pour configurer",
+    "systemdStoppedHint": "Arrêté",
     "systemdRestartNow": "Redémarrer WSL"
   },
   "migration": {

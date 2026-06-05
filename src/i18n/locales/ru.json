@@ -209,6 +209,7 @@
     "systemdRestartHint": "Настройки systemd для {{name}} обновлены. Перезапустите WSL для применения: закройте все терминалы и снова откройте дистрибутив.",
     "systemdDockerManaged": "Управляется Docker",
     "systemdNeedStart": "Запустите для настройки",
+    "systemdStoppedHint": "Остановлен",
     "systemdRestartNow": "Перезапустить WSL"
   },
   "migration": {

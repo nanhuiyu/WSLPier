@@ -226,17 +226,6 @@ function WslSystemdPanel() {
                 error: null,
               };
             }
-            // 只查询运行中的发行版，避免启动已停止的发行版
-            if (d.status !== "running") {
-              return {
-                name: d.name,
-                systemd: false,
-                loading: false,
-                isDockerManaged: false,
-                isRunning: false,
-                error: null,
-              };
-            }
             try {
               const conf = await getDistroSystemd(d.name);
               return {
@@ -244,7 +233,7 @@ function WslSystemdPanel() {
                 systemd: conf.systemd,
                 loading: false,
                 isDockerManaged: false,
-                isRunning: true,
+                isRunning: d.status === "running",
                 error: null,
               };
             } catch (err) {
@@ -253,7 +242,7 @@ function WslSystemdPanel() {
                 systemd: false,
                 loading: false,
                 isDockerManaged: false,
-                isRunning: true,
+                isRunning: d.status === "running",
                 error: String(err),
               };
             }
@@ -292,23 +281,34 @@ function WslSystemdPanel() {
   };
 
   const handleRestartWsl = async () => {
+    if (!rebootHint) return;
+    const targetName = rebootHint;
     setRestarting(true);
     try {
-      await terminateDistro(rebootHint!);
+      // 1. 终止目标发行版（不影响其他发行版）
+      await terminateDistro(targetName);
+      // 2. 重新启动目标发行版（触发 systemd 生效）
+      const { startDistro } = await import("@/lib/tauri");
+      await startDistro(targetName);
       setRebootHint(null);
-      // 刷新列表
+      // 3. 刷新列表
       const list = await getDistros();
-      const states = list.map((d): DistroSystemdState => ({
-        name: d.name,
-        systemd: false,
-        loading: false,
-        isDockerManaged: d.is_docker_managed,
-        isRunning: d.status === "running",
-        error: null,
-      }));
+      const states = await Promise.all(
+        list.map(async (d): Promise<DistroSystemdState> => {
+          if (d.is_docker_managed) {
+            return { name: d.name, systemd: false, loading: false, isDockerManaged: true, isRunning: d.status === "running", error: null };
+          }
+          try {
+            const conf = await getDistroSystemd(d.name);
+            return { name: d.name, systemd: conf.systemd, loading: false, isDockerManaged: false, isRunning: d.status === "running", error: null };
+          } catch (err) {
+            return { name: d.name, systemd: false, loading: false, isDockerManaged: false, isRunning: d.status === "running", error: String(err) };
+          }
+        })
+      );
       setDistros(states);
     } catch (err) {
-      console.error("重启 WSL 失败:", err);
+      console.error("重启失败:", err);
     } finally {
       setRestarting(false);
     }
@@ -376,7 +376,7 @@ function WslSystemdPanel() {
               <div
                 className={cn(
                   "w-2 h-2 rounded-full shrink-0",
-                  d.systemd ? "bg-green-500" : d.isRunning ? "bg-muted-foreground/30" : "bg-muted-foreground/15"
+                  d.systemd ? "bg-green-500" : "bg-muted-foreground/30"
                 )}
               />
               <span className="text-xs font-medium text-foreground truncate">{d.name}</span>
@@ -385,9 +385,9 @@ function WslSystemdPanel() {
                   {t("settings.systemdDockerManaged")}
                 </span>
               )}
-              {!d.isDockerManaged && !d.isRunning && (
+              {!d.isDockerManaged && !d.isRunning && !d.systemd && (
                 <span className="text-[10px] text-muted-foreground shrink-0">
-                  {t("settings.systemdNeedStart")}
+                  {t("settings.systemdStoppedHint")}
                 </span>
               )}
               {d.systemd && !d.isDockerManaged && (
@@ -403,7 +403,7 @@ function WslSystemdPanel() {
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
               ) : (
                 <button
-                  disabled={d.isDockerManaged || !d.isRunning}
+                  disabled={d.isDockerManaged}
                   onClick={() => handleToggle(d.name, !d.systemd)}
                   className={cn(
                     "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors",
