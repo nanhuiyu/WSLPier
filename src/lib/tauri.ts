@@ -46,10 +46,17 @@ export async function getDistros(): Promise<WslDistro[]> {
 }
 
 /**
- * 启动指定发行版
+ * 启动指定发行版（不注入 keep-alive）
  */
 export async function startDistro(name: string): Promise<string> {
   return invoke<string>("start_distro", { name });
+}
+
+/**
+ * 启动指定发行版并注入 keep-alive 前台进程
+ */
+export async function startDistroKeepalive(name: string): Promise<string> {
+  return invoke<string>("start_distro_keepalive", { name });
 }
 
 /**

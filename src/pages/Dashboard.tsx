@@ -4,7 +4,9 @@ import { useDistroStore } from "@/stores/distro";
 import { useSettingsStore } from "@/stores/settings";
 import {
   getDistros,
+  getDistroSystemd,
   startDistro,
+  startDistroKeepalive,
   shutdownDistro,
   terminateDistro,
   setDefaultDistro,
@@ -116,6 +118,19 @@ function InstallingDots() {
   );
 }
 
+async function resolveSystemdEnabled(name: string, cached: Record<string, boolean>) {
+  if (cached[name] !== undefined) {
+    return cached[name];
+  }
+
+  try {
+    const conf = await getDistroSystemd(name);
+    return conf.systemd;
+  } catch {
+    return false;
+  }
+}
+
 export function Dashboard() {
   const { t } = useTranslation();
   const {
@@ -129,6 +144,7 @@ export function Dashboard() {
     setError,
     updateDistroStatus,
   } = useDistroStore();
+  const systemdStatus = useDistroStore((s) => s.systemdStatus);
   const { autoRefresh } = useSettingsStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -144,7 +160,8 @@ export function Dashboard() {
   const [cloneTarget, setCloneTarget] = useState<string | null>(null);
   const [unregisterTarget, setUnregisterTarget] = useState<string | null>(null);
   const [wslAvailable, setWslAvailable] = useState(true);
-  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const manualRefreshing = useDistroStore((s) => s.manualRefreshing);
+  const setManualRefreshing = useDistroStore((s) => s.setManualRefreshing);
   const initialLoadedRef = useRef(false);
   const noChangeCountRef = useRef(0);
   const transitioningRef = useRef<Record<string, TransitionKind>>({});
@@ -162,6 +179,8 @@ export function Dashboard() {
   const [transitioning, setTransitioning] = useState<
     Record<string, TransitionKind>
   >({});
+
+  const refreshTrigger = useDistroStore((s) => s.refreshTrigger);
 
   const startTransition = useCallback(
     (name: string, kind: TransitionKind) => {
@@ -274,7 +293,7 @@ export function Dashboard() {
   }, [setDistros, setLoading, setError, updatePollingBackoff]);
 
   useEffect(() => {
-    queueMicrotask(() => refreshDistros("initial"));
+    queueMicrotask(() => refreshDistros("manual"));
 
     const unlisten = onStatusChange((event) => {
       updateDistroStatus(event.distro_name, event.new_status);
@@ -290,10 +309,51 @@ export function Dashboard() {
     };
   }, [refreshDistros, updateDistroStatus, wslAvailable, autoRefresh]);
 
+  // 设置关闭、页面切换时触发刷新
+  useEffect(() => {
+    if (refreshTrigger > 0) {
+      refreshDistros("manual");
+    }
+  }, [refreshTrigger, refreshDistros]);
+
+  // 加载运行中发行版的 systemd 状态（用于 Dashboard 启动时选择正确的启动方式）
+  const setSystemdStatus = useDistroStore((s) => s.setSystemdStatus);
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSystemd() {
+      try {
+        const list = await getDistros();
+        if (cancelled) return;
+        for (const d of list) {
+          if (d.status === "running" && !d.is_docker_managed) {
+            try {
+              const conf = await getDistroSystemd(d.name);
+              if (!cancelled) setSystemdStatus(d.name, conf.systemd);
+            } catch {
+              // 读取失败不阻塞
+            }
+          }
+        }
+      } catch {
+        // 获取列表失败不阻塞
+      }
+    }
+    loadSystemd();
+    return () => { cancelled = true; };
+  }, [setSystemdStatus]);
+
   const handleStart = async (name: string) => {
     startTransition(name, "starting");
     try {
-      await startDistro(name);
+      // 根据 systemd 状态选择启动方式：
+      // systemd 启用 → 注入 tail -f /dev/null 保活
+      // systemd 禁用 → 正常启动，按 WSL 默认行为终止
+      const systemdEnabled = await resolveSystemdEnabled(name, systemdStatus);
+      if (systemdEnabled) {
+        await startDistroKeepalive(name);
+      } else {
+        await startDistro(name);
+      }
       await refreshDistros();
     } catch (err) {
       setError(t("dashboard.startFailed", { error: err }));

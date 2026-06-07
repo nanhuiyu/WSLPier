@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useSettingsStore } from "@/stores/settings";
+import { useDistroStore } from "@/stores/distro";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { windowClose } from "@/lib/tauri";
 import { TitleBar } from "@/components/TitleBar";
@@ -13,8 +14,21 @@ const appWindow = getCurrentWindow();
 
 function App() {
   const { theme, setTheme, minimizeToTray, autoStartWsl } = useSettingsStore();
+  const triggerRefresh = useDistroStore((s) => s.triggerRefresh);
+  const setManualRefreshing = useDistroStore((s) => s.setManualRefreshing);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState<AppPage>("dashboard");
+
+  const navigateTo = useCallback(
+    (page: AppPage) => {
+      if (page === "dashboard" && currentPage !== "dashboard") {
+        setManualRefreshing(true);
+        triggerRefresh();
+      }
+      setCurrentPage(page);
+    },
+    [currentPage, setManualRefreshing, triggerRefresh]
+  );
 
   useEffect(() => {
     setTheme(theme);
@@ -68,7 +82,7 @@ function App() {
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <Sidebar
           currentPage={currentPage}
-          onNavigate={setCurrentPage}
+          onNavigate={navigateTo}
           onOpenSettings={() => setSettingsOpen(true)}
         />
         <main className="flex-1 overflow-hidden">
@@ -77,9 +91,17 @@ function App() {
           {currentPage === "health" && <HealthPage />}
         </main>
       </div>
-      <Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <Settings
+        open={settingsOpen}
+        onClose={() => {
+          setSettingsOpen(false);
+          setManualRefreshing(true);
+          triggerRefresh();
+        }}
+      />
     </div>
   );
 }
+
 
 export default App;

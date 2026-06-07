@@ -18,8 +18,11 @@ import {
   getDistros,
   getDistroSystemd,
   setDistroSystemd,
-  terminateDistro,
+  shutdownAll,
+  startDistro,
+  startDistroKeepalive,
 } from "@/lib/tauri";
+import { useDistroStore } from "@/stores/distro";
 
 interface SettingsProps {
   open: boolean;
@@ -201,10 +204,12 @@ interface DistroSystemdState {
 
 function WslSystemdPanel() {
   const { t } = useTranslation();
+  const setSystemdStatus = useDistroStore((s) => s.setSystemdStatus);
   const [distros, setDistros] = useState<DistroSystemdState[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rebootHint, setRebootHint] = useState<string | null>(null);
+  const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
@@ -228,6 +233,7 @@ function WslSystemdPanel() {
             }
             try {
               const conf = await getDistroSystemd(d.name);
+              setSystemdStatus(d.name, conf.systemd);
               return {
                 name: d.name,
                 systemd: conf.systemd,
@@ -259,7 +265,7 @@ function WslSystemdPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [setSystemdStatus]);
 
   const handleToggle = async (name: string, enabled: boolean) => {
     setDistros((prev) =>
@@ -271,6 +277,7 @@ function WslSystemdPanel() {
         prev.map((d) => (d.name === name ? { ...d, systemd: enabled, loading: false } : d))
       );
       setRebootHint(name);
+      setVerificationMessage(null);
     } catch (err) {
       setDistros((prev) =>
         prev.map((d) =>
@@ -285,13 +292,34 @@ function WslSystemdPanel() {
     const targetName = rebootHint;
     setRestarting(true);
     try {
-      // 1. 终止目标发行版（不影响其他发行版）
-      await terminateDistro(targetName);
-      // 2. 重新启动目标发行版（触发 systemd 生效）
-      const { startDistro } = await import("@/lib/tauri");
-      await startDistro(targetName);
+      // 1. 彻底关闭整个 WSL 子系统，确保 /etc/wsl.conf 变更真正生效
+      await shutdownAll();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      // 2. 根据新的 systemd 状态选择启动方式
+      const currentDistro = distros.find((d) => d.name === targetName);
+      if (currentDistro?.systemd) {
+        await startDistroKeepalive(targetName);
+      } else {
+        await startDistro(targetName);
+      }
+
       setRebootHint(null);
-      // 3. 刷新列表
+
+      // 3. 验证 systemd 是否真的生效
+      try {
+        const conf = await getDistroSystemd(targetName);
+        setSystemdStatus(targetName, conf.systemd);
+        if (conf.systemd) {
+          setVerificationMessage(`已确认 ${targetName} 的 systemd 常驻设置生效。`);
+        } else {
+          setVerificationMessage(`已重启 ${targetName}，但 systemd 读取结果仍为关闭。建议再手动执行一次 WSL 完整重启。`);
+        }
+      } catch (err) {
+        setVerificationMessage(`已重启 ${targetName}，但无法读取 systemd 状态：${String(err)}`);
+      }
+
+      // 4. 刷新列表并更新 systemd 状态
       const list = await getDistros();
       const states = await Promise.all(
         list.map(async (d): Promise<DistroSystemdState> => {
@@ -300,6 +328,7 @@ function WslSystemdPanel() {
           }
           try {
             const conf = await getDistroSystemd(d.name);
+            setSystemdStatus(d.name, conf.systemd);
             return { name: d.name, systemd: conf.systemd, loading: false, isDockerManaged: false, isRunning: d.status === "running", error: null };
           } catch (err) {
             return { name: d.name, systemd: false, loading: false, isDockerManaged: false, isRunning: d.status === "running", error: String(err) };
@@ -348,26 +377,14 @@ function WslSystemdPanel() {
         </p>
       </div>
 
-      {rebootHint && (
-        <div className="space-y-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20">
-          <div className="flex items-start gap-2">
-            <AlertCircle className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed">
-                {t("settings.systemdRestartHint", { name: rebootHint })}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={handleRestartWsl}
-            disabled={restarting}
-            className="ml-5.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[11px] font-medium bg-amber-500 text-white hover:bg-amber-600 transition-colors disabled:opacity-50"
-          >
-            {restarting && <Loader2 className="w-3 h-3 animate-spin" />}
-            {t("settings.systemdRestartNow")}
-          </button>
+      {verificationMessage && (
+        <div className="p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/20">
+          <p className="text-[11px] text-sky-700 dark:text-sky-300 leading-relaxed">
+            {verificationMessage}
+          </p>
         </div>
       )}
+
 
       {distros.map((d) => (
         <div key={d.name} className="space-y-1 py-1.5 px-1">
