@@ -61,6 +61,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_distros,
             commands::start_distro,
+            commands::start_distro_keepalive,
             commands::shutdown_distro,
             commands::terminate_distro,
             commands::unregister_distro,

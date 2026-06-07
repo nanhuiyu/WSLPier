@@ -38,13 +38,26 @@ pub async fn get_distros() -> Result<Vec<WslDistro>, String> {
         })
 }
 
-/// 启动指定发行版
+/// 启动指定发行版（不注入 keep-alive）
 #[command]
 pub async fn start_distro(name: String) -> Result<String, String> {
     info!(name = %name, "IPC: start_distro");
     WslCommand::start(&name)
         .await
         .map(|_| format!("{} 已启动", name))
+        .map_err(|e| {
+            error!("启动发行版失败: {}", e);
+            e.to_string()
+        })
+}
+
+/// 启动指定发行版并注入 keep-alive 前台进程
+#[command]
+pub async fn start_distro_keepalive(name: String) -> Result<String, String> {
+    info!(name = %name, "IPC: start_distro_keepalive");
+    WslCommand::start_keepalive(&name)
+        .await
+        .map(|_| format!("{} 已启动（含 keep-alive）", name))
         .map_err(|e| {
             error!("启动发行版失败: {}", e);
             e.to_string()

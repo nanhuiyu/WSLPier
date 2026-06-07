@@ -107,14 +107,11 @@ impl WslCommand {
     // 控制操作
     // ================================================================
 
-    /// 启动指定发行版。
+    /// 启动指定发行版（不注入 keep-alive）。
     ///
     /// 执行: `wsl -d <name> -e echo ready`
-    /// 用轻量命令触发发行版启动，不注入任何 keep-alive 进程。
-    ///
-    /// 发行版启动后的行为完全由其 systemd 配置决定：
-    /// - systemd 启用：systemd 常驻服务会保持实例运行
-    /// - systemd 禁用：实例在无活跃进程后按 WSL 默认行为终止
+    /// 发行版在无活跃进程后按 WSL 默认行为终止。
+    /// 用于 systemd 禁用状态下的启动。
     pub async fn start(name: &str) -> Result<()> {
         info!(name, "启动发行版");
 
@@ -128,6 +125,57 @@ impl WslCommand {
         }
 
         info!(name, "发行版启动成功");
+        Ok(())
+    }
+
+    /// 启动指定发行版并注入 keep-alive 前台进程。
+    ///
+    /// 使用 `tail -f /dev/null` 作为前台保活进程。
+    /// `wsl.exe` 在 Windows 侧持续存在，WSL 认为发行版有活跃进程，
+    /// 不会触发 15 秒闲置终止。
+    ///
+    /// 用户通过应用的"停止"/"强制终止"关闭发行版时，
+    /// `tail -f /dev/null` 被终止，`wsl.exe` 随之退出。
+    ///
+    /// 用于 systemd 启用状态下的启动（配合 systemd 常驻服务实现双重保障）。
+    pub async fn start_keepalive(name: &str) -> Result<()> {
+        info!(name, "启动发行版（含 keep-alive）");
+
+        // 1. 用轻量命令验证发行版可启动
+        let check = HiddenProcess::exec(WSL_EXE, &["-d", name, "-e", "echo", "ready"])
+            .await
+            .with_context(|| format!("启动发行版 {} 失败", name))?;
+
+        if !check.status.success() {
+            let stderr = String::from_utf8_lossy(&check.stderr);
+            anyhow::bail!("启动发行版 {} 失败: {}", name, stderr.trim());
+        }
+
+        // 2. 在后台 tokio 任务中持有一个前台 tail -f /dev/null 进程
+        // 这个进程会在 WSL 内部一直运行，wsl.exe 在 Windows 侧持续存在。
+        // 当用户通过"停止"/"强制终止"关闭发行版时，tail 被终止，任务退出。
+        let name_owned = name.to_string();
+        tokio::spawn(async move {
+            let result = HiddenProcess::exec(
+                WSL_EXE,
+                &["-d", &name_owned, "-e", "tail", "-f", "/dev/null"],
+            ).await;
+
+            match result {
+                Ok(output) => {
+                    info!(
+                        name = %name_owned,
+                        exit_code = output.status.code(),
+                        "keep-alive 进程退出"
+                    );
+                }
+                Err(e) => {
+                    info!(name = %name_owned, error = %e, "keep-alive 进程执行失败");
+                }
+            }
+        });
+
+        info!(name, "发行版启动成功（含 keep-alive）");
         Ok(())
     }
 
